@@ -29,5 +29,23 @@ $('tl').onclick = mo;
 // Vừa đăng nhập xong quay lại, hoặc vừa có mạng lại: tự mở. App đang mở sẵn thì không tải lại, để không mất phần đang nhập.
 document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('loi').hidden) mo(); });
 addEventListener('online', function () { if (!xong) mo(); });
+// Vuốt mép màn hình để trở lại: mỗi bước mở trong app là 1 mốc của trình duyệt, vuốt thì app lùi 1 bước. Hết bước thì máy mới ẩn app.
+var TANG = (history.state && history.state.thpT) || 0, muon = 0, dangLui = false, khach = null;
+function chinh(n) {
+  muon = n; if (dangLui || n === TANG) return;
+  if (n > TANG) { while (TANG < n) history.pushState({ thpT: ++TANG }, ''); return; }
+  dangLui = true; history.go(n - TANG);
+  setTimeout(function () { if (dangLui) { dangLui = false; TANG = (history.state && history.state.thpT) || 0; } }, 1500);
+}
+addEventListener('popstate', function (e) {
+  var t = (e.state && e.state.thpT) || 0, tien = t > TANG; TANG = t;
+  if (dangLui || tien) { dangLui = false; chinh(muon); return; }
+  muon = t; if (khach) khach.w.postMessage({ thp: 1, viec: 'lui', n: t }, khach.o);
+});
+function trongKhung(w) { for (var i = 0; i < 8 && w; i++) { if (w === f.contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; }
+addEventListener('message', function (e) {
+  var d = e.data; if (!d || d.thp !== 1 || d.viec !== 'tang' || !/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || !trongKhung(e.source)) return;
+  khach = { w: e.source, o: e.origin }; chinh(Math.max(0, Math.min(30, d.n | 0)));
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 mo();
